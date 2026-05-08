@@ -137,7 +137,7 @@ pac_dealloc(void *ctx)
     free(pac->pac);
 }
 
-struct heim_type_data pac_object = {
+static const struct heim_type_data pac_object = {
     HEIM_TID_PAC,
     "heim-pac",
     NULL,
@@ -151,7 +151,7 @@ struct heim_type_data pac_object = {
 /*
  * Returns the size of the PACTYPE header + the PAC_INFO_BUFFER array.  This is
  * also the end of the whole thing, and any offsets to buffers from
- * thePAC_INFO_BUFFER[] entries have to be beyond it.
+ * the PAC_INFO_BUFFER[] entries have to be beyond it.
  */
 static krb5_error_code
 pac_header_size(krb5_context context, uint32_t num_buffers, uint32_t *result)
@@ -586,7 +586,7 @@ krb5_pac_get_buffer(krb5_context context, krb5_const_pac p,
     return ENOENT;
 }
 
-static struct {
+static const struct {
     uint32_t type;
     krb5_data name;
 } pac_buffer_name_map[] = {
@@ -724,7 +724,7 @@ verify_checksum(krb5_context context,
      * http://comments.gmane.org/gmane.comp.encryption.kerberos.devel/8743
      * for the same issue in MIT, and
      * http://blogs.msdn.com/b/openspecification/archive/2010/01/01/verifying-the-server-signature-in-kerberos-privilege-account-certificate.aspx
-     * for Microsoft's explaination */
+     * for Microsoft's explanation */
 
     if (cksum.cksumtype == CKSUMTYPE_HMAC_MD5) {
 	Checksum local_checksum;
@@ -2032,8 +2032,8 @@ _krb5_pac_get_attributes_info(krb5_context context,
     return 0;
 }
 
-static unsigned char single_zero = '\0';
-static krb5_data single_zero_pac = { 1, &single_zero };
+static const unsigned char single_zero = '\0';
+static const krb5_data single_zero_pac = { 1, rk_UNCONST(&single_zero) };
 
 KRB5_LIB_FUNCTION krb5_error_code KRB5_LIB_CALL
 _krb5_kdc_pac_ticket_parse(krb5_context context,

@@ -689,6 +689,10 @@ tgs_make_reply(astgs_request_t r,
     et->flags.hw_authent  = tgt->flags.hw_authent;
     et->flags.ok_as_delegate = r->server->flags.ok_as_delegate;
 
+    /* See MS-KILE 3.3.5.7.5 Cross-Domain Trust and Referrals */
+    if (!r->krbtgt->flags.ok_as_delegate)
+	et->flags.ok_as_delegate = 0;
+
     /* See MS-KILE 3.3.5.1 */
     if (!r->server->flags.forwardable)
 	et->flags.forwardable = 0;
@@ -1629,7 +1633,7 @@ server_lookup:
 	ret = krb5_unparse_name(context, priv->krbtgt->principal, &ktpn);
 	kdc_log(context, config, 4,
 		"No such principal %s (needed for authz-data signature keys) "
-		"while processing TGS-REQ for service %s with krbtg %s",
+		"while processing TGS-REQ for service %s with krbtgt %s",
 		krbtgt_out_n, spn, (ret == 0) ? ktpn : "<unknown>");
 	free(ktpn);
 	ret = KRB5KRB_AP_ERR_NOT_US;
@@ -1811,7 +1815,7 @@ server_lookup:
 		    break;
 	    if(i == b->etype.len) {
 		kdc_log(context, config, 4,
-			"Addition ticket have not matching etypes");
+			"Addition ticket has no matching etypes");
 		krb5_clear_error_message(context);
 		ret = KRB5KDC_ERR_ETYPE_NOSUPP;
                 kdc_audit_addreason((kdc_request_t)priv,
@@ -2022,7 +2026,7 @@ server_lookup:
 
 	/* Validate armor TGT before potentially including device claims */
 	if (priv->armor_ticket) {
-	    ret = _kdc_fast_check_armor_pac(priv);
+	    ret = _kdc_fast_check_armor_pac(priv, HDB_F_FOR_TGS_REQ);
 	    if (ret)
 		goto out;
 	}
@@ -2166,7 +2170,10 @@ _kdc_tgs_rep(astgs_request_t r)
     }
 
 out:
-    r->error_code = ret;
+    if (ret) {
+	/* Overwrite ‘error_code’ only if we have an actual error. */
+	r->error_code = ret;
+    }
     {
 	krb5_error_code ret2 = _kdc_audit_request(r);
 	if (ret2) {
@@ -2183,15 +2190,20 @@ out:
 				 &error_method,
 				 r->armor_crypto,
 				 &req->req_body,
-				 r->error_code,
-				 r->client_princ,
-				 r->server_princ,
+				 r->error_code ? r->error_code : ret,
+				 r->client_princ ? r->client_princ :(r->ticket != NULL ? r->ticket->client : NULL),
+				 r->server_princ ? r->server_princ :(r->ticket != NULL ? r->ticket->server : NULL),
 				 csec, cusec,
 				 data);
 	free_METHOD_DATA(&error_method);
     }
     free(csec);
     free(cusec);
+
+    if (r->ek.encrypted_pa_data) {
+	free_METHOD_DATA(r->ek.encrypted_pa_data);
+	free(r->ek.encrypted_pa_data);
+    }
 
     free_TGS_REP(&r->rep);
     free_TransitedEncoding(&r->et.transited);

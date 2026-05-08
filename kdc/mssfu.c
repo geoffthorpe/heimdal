@@ -293,13 +293,13 @@ validate_protocol_transition(astgs_request_t r)
      */
     if (r->client->flags.trusted_for_delegation &&
 	s4u_client->flags.forwardable) {
-	str = "[forwardable]";
+	str = " [forwardable]";
     } else {
 	b->kdc_options.forwardable = 0;
 	str = "";
     }
     kdc_log(r->context, r->config, 4, "s4u2self %s impersonating %s to "
-	    "service %s %s", r->cname, s4ucname, r->sname, str);
+	    "service %s%s", r->cname, s4ucname, r->sname, str);
 
     /*
      * Replace all client information in the request with the
@@ -380,6 +380,19 @@ validate_constrained_delegation(astgs_request_t r)
 	goto out;
     }
 
+    /*
+     * We require that the delegating server (r->client) is local
+     * and was found in the local database.
+     */
+    if (r->client == NULL) {
+	ret = KRB5KDC_ERR_BADOPTION;
+	kdc_audit_addreason((kdc_request_t)r, "Remote delegating server");
+	kdc_log(r->context, r->config, 4,
+		"Constrained delegation without local delegating server, %s/%s",
+		r->cname, r->sname);
+	goto out;
+    }
+
     t = &b->additional_tickets->val[0];
 
     ret = hdb_enctype2key(r->context, r->client,
@@ -397,7 +410,7 @@ validate_constrained_delegation(astgs_request_t r)
 			    "Failed to decrypt constrained delegation ticket");
 	kdc_log(r->context, r->config, 4,
 		"failed to decrypt ticket for "
-		"constrained delegation from %s to %s ", r->cname, r->sname);
+		"constrained delegation from %s to %s", r->cname, r->sname);
 	goto out;
     }
 

@@ -4,8 +4,6 @@
 use Getopt::Std;
 use File::Compare;
 
-use JSON;
-
 my $comment = 0;
 my $doxygen = 0;
 my $funcdoc = 0;
@@ -67,10 +65,12 @@ if($opt_m) {
 }
 
 if($opt_x) {
+    require JSON::PP;
+
     my $EXP;
     local $/;
     open(EXP, '<', $opt_x) || die "open ${opt_x}";
-    my $obj = JSON->new->utf8->decode(<EXP>);
+    my $obj = JSON::PP->new->utf8->decode(<EXP>);
     close $EXP;
 
     foreach my $x (keys %$obj) {
